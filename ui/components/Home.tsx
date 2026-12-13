@@ -1,9 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { Rss } from "lucide-react";
 import { useState } from "react";
-import { countUnreadOptions } from "@/client/@tanstack/react-query.gen";
+import { useCountUnread } from "@/client/api";
 import { FeedSidebar } from "@/components/FeedSidebar";
 import { PostList } from "@/components/PostList";
 import { PostReader } from "@/components/PostReader";
@@ -13,7 +12,7 @@ export function Home() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
-  const { data: unread } = useQuery(countUnreadOptions());
+  const { data: unread } = useCountUnread();
 
   function selectFeed(feedId: number | null) {
     setSelectedFeedId(feedId);

@@ -12,7 +12,7 @@ frontend.
 - Unread counts (global or per-feed)
 - 3-column reading layout (feeds → posts → article) with an adjustable reading-pane text size
 - Type-safe queries (SQLC) & auto-generated OpenAPI docs, with a TypeScript client generated from the spec via
-  [hey-api](https://heyapi.dev)
+  [Orval](https://orval.dev)
 
 ## Screenshots
 

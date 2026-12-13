@@ -1,12 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  getPostOptions,
-  markPostReadMutation,
-} from "@/client/@tanstack/react-query.gen";
+import { getMarkPostReadMutationOptions, useGetPost } from "@/client/api";
+import { invalidateReadState } from "@/lib/invalidate";
 
 const READER_FONT_SIZE_STORAGE_KEY = "riffle:reader-font-size-rem";
 const MIN_FONT_SIZE_REM = 0.75;
@@ -57,20 +55,12 @@ function formatDate(value?: string) {
 export function PostReader({ postId }: { postId: number | null }) {
   const queryClient = useQueryClient();
   const { fontSize, increase, decrease } = useReaderFontSize();
-  const { data: post } = useQuery({
-    ...getPostOptions({ path: { id: postId ?? 0 } }),
-    enabled: postId !== null,
+  const { data: post } = useGetPost(postId ?? 0, {
+    query: { enabled: postId !== null },
   });
   const markPostRead = useMutation({
-    ...markPostReadMutation(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [{ _id: "listPosts" }] });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "countUnread" }] });
-      queryClient.invalidateQueries({
-        queryKey: [{ _id: "countUnreadByFeed" }],
-      });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "getPost" }] });
-    },
+    ...getMarkPostReadMutationOptions(),
+    onSuccess: () => invalidateReadState(queryClient),
   });
 
   if (postId === null || !post) {
@@ -108,8 +98,8 @@ export function PostReader({ postId }: { postId: number | null }) {
             type="button"
             onClick={() =>
               markPostRead.mutate({
-                path: { id: post.id },
-                body: { is_read: !post.is_read },
+                id: post.id,
+                data: { is_read: !post.is_read },
               })
             }
             className="text-[var(--color-text-muted)] hover:text-[var(--color-text)]"

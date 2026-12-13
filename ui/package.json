@@ -9,10 +9,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check",
     "format": "biome format --write",
-    "generate": "openapi-ts"
+    "generate": "orval && biome format --write client"
   },
   "dependencies": {
-    "@hey-api/client-next": "^0.5.1",
     "@tanstack/react-query": "^5.108.5",
     "lucide-react": "^1.88.0",
     "next": "16.5.1",
@@ -21,17 +20,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@hey-api/openapi-ts": "^0.99.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "orval": "8.53.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "6.0.3"
-  },
-  "overrides": {
-    "js-yaml": "^4.3.2",
-    "cross-spawn": "^7.1.2"
+    "typescript": "7.0.2"
   },
   "packageManager": "bun@1.4.5",
   "ignoreScripts": [

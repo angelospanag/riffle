@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCheck,
   Loader2,
@@ -10,16 +10,16 @@ import {
   Trash2,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import type { FeedResponse } from "@/client";
 import {
-  countUnreadByFeedOptions,
-  createFeedMutation,
-  deleteFeedMutation,
-  listFeedsOptions,
-  listFeedsQueryKey,
-  markAllReadMutation,
-  refreshFeedsMutation,
-} from "@/client/@tanstack/react-query.gen";
+  getCreateFeedMutationOptions,
+  getDeleteFeedMutationOptions,
+  getMarkAllReadMutationOptions,
+  getRefreshFeedsMutationOptions,
+  useCountUnreadByFeed,
+  useListFeeds,
+} from "@/client/api";
+import type { FeedResponse } from "@/client/model";
+import { invalidateFeeds, invalidateReadState } from "@/lib/invalidate";
 
 function faviconUrl(source: string | undefined): string | null {
   if (!source) return null;
@@ -63,23 +63,14 @@ function FeedRow({
   onSelect: () => void;
 }) {
   const queryClient = useQueryClient();
-  const { data: unreadCount } = useQuery(
-    countUnreadByFeedOptions({ path: { id: feed.id } }),
-  );
+  const { data: unreadCount } = useCountUnreadByFeed(feed.id);
   const markAllRead = useMutation({
-    ...markAllReadMutation(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [{ _id: "listPosts" }] });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "countUnread" }] });
-      queryClient.invalidateQueries({
-        queryKey: [{ _id: "countUnreadByFeed" }],
-      });
-    },
+    ...getMarkAllReadMutationOptions(),
+    onSuccess: () => invalidateReadState(queryClient),
   });
   const deleteFeed = useMutation({
-    ...deleteFeedMutation(),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: listFeedsQueryKey() }),
+    ...getDeleteFeedMutationOptions(),
+    onSuccess: () => invalidateFeeds(queryClient),
   });
 
   return (
@@ -112,7 +103,7 @@ function FeedRow({
       )}
       <button
         type="button"
-        onClick={() => markAllRead.mutate({ path: { id: feed.id } })}
+        onClick={() => markAllRead.mutate({ id: feed.id })}
         disabled={markAllRead.isPending}
         title="Mark all as read"
         className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover:block"
@@ -123,7 +114,7 @@ function FeedRow({
         type="button"
         onClick={() => {
           if (confirm(`Delete "${feed.title}" and all its posts?`)) {
-            deleteFeed.mutate({ path: { id: feed.id } });
+            deleteFeed.mutate({ id: feed.id });
           }
         }}
         disabled={deleteFeed.isPending}
@@ -139,9 +130,9 @@ function FeedRow({
 function AddFeedForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const createFeed = useMutation({
-    ...createFeedMutation(),
+    ...getCreateFeedMutationOptions(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: listFeedsQueryKey() });
+      invalidateFeeds(queryClient);
       onDone();
     },
   });
@@ -152,7 +143,7 @@ function AddFeedForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (!url.trim()) return;
     createFeed.mutate({
-      body: { url: url.trim(), title: title.trim() || url.trim() },
+      data: { url: url.trim(), title: title.trim() || url.trim() },
     });
   }
 
@@ -207,17 +198,14 @@ export function FeedSidebar({
   onSelectFeed: (feedId: number | null) => void;
 }) {
   const queryClient = useQueryClient();
-  const { data: feeds, isLoading } = useQuery(listFeedsOptions());
+  const { data: feeds, isLoading } = useListFeeds();
   const refreshFeeds = useMutation({
-    ...refreshFeedsMutation(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: listFeedsQueryKey() });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "listPosts" }] });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "countUnread" }] });
-      queryClient.invalidateQueries({
-        queryKey: [{ _id: "countUnreadByFeed" }],
-      });
-    },
+    ...getRefreshFeedsMutationOptions(),
+    onSuccess: () =>
+      Promise.all([
+        invalidateFeeds(queryClient),
+        invalidateReadState(queryClient),
+      ]),
   });
   const [adding, setAdding] = useState(false);
 
@@ -230,7 +218,7 @@ export function FeedSidebar({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => refreshFeeds.mutate({ body: {} })}
+            onClick={() => refreshFeeds.mutate({ data: {} })}
             disabled={refreshFeeds.isPending}
             title="Refresh all feeds"
             className="rounded p-1 hover:bg-[var(--color-surface-hover)]"

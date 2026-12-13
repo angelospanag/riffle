@@ -1,12 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { PostResponse } from "@/client";
-import {
-  listPostsOptions,
-  markPostReadMutation,
-} from "@/client/@tanstack/react-query.gen";
+import { getMarkPostReadMutationOptions, useListPosts } from "@/client/api";
+import type { PostResponse } from "@/client/model";
+import { invalidateReadState } from "@/lib/invalidate";
 
 const LIMIT = 20;
 
@@ -29,20 +27,13 @@ function PostRow({
 }) {
   const queryClient = useQueryClient();
   const markPostRead = useMutation({
-    ...markPostReadMutation(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [{ _id: "listPosts" }] });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "countUnread" }] });
-      queryClient.invalidateQueries({
-        queryKey: [{ _id: "countUnreadByFeed" }],
-      });
-      queryClient.invalidateQueries({ queryKey: [{ _id: "getPost" }] });
-    },
+    ...getMarkPostReadMutationOptions(),
+    onSuccess: () => invalidateReadState(queryClient),
   });
 
   function handleClick() {
     if (!post.is_read) {
-      markPostRead.mutate({ path: { id: post.id }, body: { is_read: true } });
+      markPostRead.mutate({ id: post.id, data: { is_read: true } });
     }
     onSelect();
   }
@@ -95,16 +86,12 @@ export function PostList({
   selectedPostId: number | null;
   onSelectPost: (postId: number) => void;
 }) {
-  const { data: posts, isLoading } = useQuery(
-    listPostsOptions({
-      query: {
-        feed_id: feedId ?? 0,
-        unread_only: unreadOnly,
-        offset,
-        limit: LIMIT,
-      },
-    }),
-  );
+  const { data: posts, isLoading } = useListPosts({
+    feed_id: feedId ?? 0,
+    unread_only: unreadOnly,
+    offset,
+    limit: LIMIT,
+  });
 
   return (
     <div className="flex h-full w-80 shrink-0 flex-col border-r bg-[var(--color-surface)]">

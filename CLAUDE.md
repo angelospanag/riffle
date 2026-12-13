@@ -49,7 +49,7 @@ Run `mise run fmt && mise run lint` after every change, before committing.
 ## Key constraints
 
 - `api/.env` is gitignored. Never commit it.
-- `ui/client/` is generated from `api/openapi.yaml` by `@hey-api/openapi-ts` — do not hand-edit it; run
+- `ui/client/` is generated from `api/openapi.yaml` by [Orval](https://orval.dev) (`ui/orval.config.ts`) — do not hand-edit it; run
   `mise run generate` (root) after changing any Huma route/type in `api/`.
 - The Go API routes are unprefixed (`/feeds`, `/posts`, ...). The UI's `app/api/[...path]/route.ts` owns the `/api`
   prefix and strips it before forwarding upstream — the browser only ever calls relative `/api/*` paths.
