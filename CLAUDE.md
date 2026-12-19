@@ -39,7 +39,7 @@ Seven jobs on push/PR to `main`:
 - **lint-frontend** — `bun lint` and `bun fmt --check` on the TypeScript code
 - **vuln-frontend** — `bun audit` on TypeScript dependencies
 - **test-backend** — `go test ./...` (routes are tested against a mocked `db.Querier`, no live database needed)
-- **typecheck-frontend** — `tsc --noEmit`
+- **typecheck-frontend** — `bun check`
 - **build** — Podman image builds (depends on the six above)
 
 Task runner is `mise` — see `mise.toml` for task definitions.

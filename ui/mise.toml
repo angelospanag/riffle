@@ -19,7 +19,7 @@ run = "bun run start"
 
 [tasks.typecheck]
 description = "TypeScript type check"
-run = "bun run typecheck"
+run = "bun check"
 
 [tasks.fmt]
 description = "Format code"
