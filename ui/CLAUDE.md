@@ -4,15 +4,15 @@ Next.js 16 App Router SPA. A reading-focused RSS client with a 3-column layout: 
 
 ## Stack
 
-| Concern | Library |
-|---|---|
-| Build | Next.js 16 (Turbopack) + TypeScript 7 |
-| UI framework | React 19 |
-| Styling | Tailwind CSS v4 (`@tailwindcss/postcss` — see `postcss.config.mjs`, easy to forget) |
-| Data fetching | TanStack Query v5, via Orval's generated `useX()` query hooks and `getXMutationOptions()` — no hand-written query hooks |
-| API client | Orval (`react-query` client, native `fetch`) — generated `client/` from `../api/openapi.yaml`, requests go through `lib/custom-fetch.ts` |
-| Icons | lucide-react |
-| Package manager | **bun** — do not use npm or yarn |
+| Concern         | Library                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Build           | Next.js 16 (Turbopack) + TypeScript 7                                                                                                    |
+| UI framework    | React 19                                                                                                                                 |
+| Styling         | Tailwind CSS v4 (`@tailwindcss/postcss` — see `postcss.config.mjs`, easy to forget)                                                      |
+| Data fetching   | TanStack Query v5, via Orval's generated `useX()` query hooks and `getXMutationOptions()` — no hand-written query hooks                  |
+| API client      | Orval (`react-query` client, native `fetch`) — generated `client/` from `../api/openapi.yaml`, requests go through `lib/custom-fetch.ts` |
+| Icons           | lucide-react                                                                                                                             |
+| Package manager | **bun** — do not use npm or yarn                                                                                                         |
 
 ## Directory structure
 
@@ -47,17 +47,17 @@ ui/
 Defined in `app/globals.css` `:root` — **dark by default**, with a `prefers-color-scheme: light` override block.
 Always use these — don't hardcode hex values.
 
-| Token | Dark (default) | Use |
-|---|---|---|
-| `--color-bg` | `#0f1115` | Page background |
-| `--color-surface` | `#161922` | Sidebar, headers, expanded post background |
-| `--color-surface-hover` | `#1e2230` | Hover state on rows/buttons |
-| `--color-border` | `#262b38` | All borders (`* { border-color: var(--color-border) }`) |
-| `--color-text` / `--color-text-muted` | `#e5e7eb` / `#8b93a7` | Primary / secondary text |
-| `--color-accent` / `--color-accent-hover` | `#6366f1` / `#818cf8` | Indigo — links, unread markers, primary actions |
-| `--color-accent-soft` | `#201f3d` | Tinted background for selected sidebar item / unread badge |
-| `--font-body` | Inter | UI chrome (sidebar, buttons, meta text) |
-| `--font-serif` (`.font-serif-content`) | Source Serif 4 | Post titles and article body — editorial, reading-focused |
+| Token                                     | Dark (default)        | Use                                                        |
+| ----------------------------------------- | --------------------- | ---------------------------------------------------------- |
+| `--color-bg`                              | `#0f1115`             | Page background                                            |
+| `--color-surface`                         | `#161922`             | Sidebar, headers, expanded post background                 |
+| `--color-surface-hover`                   | `#1e2230`             | Hover state on rows/buttons                                |
+| `--color-border`                          | `#262b38`             | All borders (`* { border-color: var(--color-border) }`)    |
+| `--color-text` / `--color-text-muted`     | `#e5e7eb` / `#8b93a7` | Primary / secondary text                                   |
+| `--color-accent` / `--color-accent-hover` | `#6366f1` / `#818cf8` | Indigo — links, unread markers, primary actions            |
+| `--color-accent-soft`                     | `#201f3d`             | Tinted background for selected sidebar item / unread badge |
+| `--font-body`                             | Inter                 | UI chrome (sidebar, buttons, meta text)                    |
+| `--font-serif` (`.font-serif-content`)    | Source Serif 4        | Post titles and article body — editorial, reading-focused  |
 
 `--color-accent` is used both as a solid badge/button background (white text on top) and as a plain text/link color
 on a soft background — keep it a value that has reasonable contrast both ways (indigo-500-ish) rather than
@@ -114,11 +114,11 @@ HTTP method the API uses (GET/POST/PUT/PATCH/DELETE) — unlike a read-only prox
 too. **The Go routes themselves are unprefixed** (`/feeds`, `/posts`, ...), so the proxy strips the `/api` prefix
 before forwarding: `${API_URL}/${path}`, not `${API_URL}/api/${path}`.
 
-| Context | Setting |
-|---|---|
-| Dev | Default: proxies to `http://localhost:8080` |
+| Context        | Setting                                                  |
+| -------------- | -------------------------------------------------------- |
+| Dev            | Default: proxies to `http://localhost:8080`              |
 | Podman Compose | Set `API_URL=http://api:8080` in the service environment |
-| Production | Set `API_URL=https://your-api-host` |
+| Production     | Set `API_URL=https://your-api-host`                      |
 
 `API_URL` is a server-side env var (no `NEXT_PUBLIC_` prefix). The browser always uses relative `/api/*` paths; the
 generated client's fetch wrapper (`lib/custom-fetch.ts`) prefixes every request with `/api`.
@@ -146,8 +146,8 @@ The container image (`Containerfile`) runs as non-root (uid 65532) on port 3000.
 mise run dev        # Next.js dev server
 mise run build       # production build (standalone output)
 mise run typecheck   # tsc --noEmit
-mise run lint        # Biome check
-mise run fmt         # Biome format --write
+mise run lint        # bun lint + bun fmt --check
+mise run fmt         # bun fmt
 mise run vuln        # bun audit — scan dependencies for known vulnerabilities
 mise run generate    # regenerate client/ from ../api/openapi.yaml
 ```

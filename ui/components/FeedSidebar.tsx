@@ -41,7 +41,6 @@ function FeedIcon({ feed }: { feed: FeedResponse }) {
   }
 
   return (
-    // biome-ignore lint/performance/noImgElement: tiny external favicon, not a next/image candidate
     <img
       src={src}
       alt=""

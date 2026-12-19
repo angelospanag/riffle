@@ -36,7 +36,7 @@ For local development, run each service separately — see their CLAUDE.md files
 Seven jobs on push/PR to `main`:
 - **lint-backend** — golangci-lint on the Go code
 - **vuln-backend** — govulncheck on Go dependencies
-- **lint-frontend** — Biome check on the TypeScript code
+- **lint-frontend** — `bun lint` and `bun fmt --check` on the TypeScript code
 - **vuln-frontend** — `bun audit` on TypeScript dependencies
 - **test-backend** — `go test ./...` (routes are tested against a mocked `db.Querier`, no live database needed)
 - **typecheck-frontend** — `tsc --noEmit`

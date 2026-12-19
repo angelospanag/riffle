@@ -131,7 +131,6 @@ export function PostReader({ postId }: { postId: number | null }) {
           <div
             className="font-serif-content prose-content mt-6 text-[var(--color-text)]"
             style={{ fontSize: `${fontSize}rem` }}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: post content/description is publisher HTML meant to be rendered
             dangerouslySetInnerHTML={{ __html: body }}
           />
         )}

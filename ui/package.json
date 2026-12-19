@@ -7,28 +7,25 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check",
-    "format": "biome format --write",
-    "generate": "orval && biome format --write client"
+    "generate": "orval && bun fmt client"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "lucide-react": "^1.91.0",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "orval": "8.53.0",
+    "orval": "8.54.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "ignoreScripts": [
     "sharp",
     "unrs-resolver"
