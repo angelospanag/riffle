@@ -4,12 +4,18 @@
  * Riffle API
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  matchQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
   MutationFunction,
+  MutationFunctionContext,
   QueryClient,
   QueryFunction,
   QueryKey,
@@ -31,9 +37,6 @@ import type {
   RefreshRequest,
   RefreshResponse,
 } from "./model";
-
-import { customFetch } from "../lib/custom-fetch";
-import type { ErrorType, BodyType } from "../lib/custom-fetch";
 
 // https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
 type IfEquals<X, Y, A = X, B = never> =
@@ -83,8 +86,6 @@ type NonReadonly<T> = T extends
               }
             : DistributeReadOnlyOverUnions<T>
           : T;
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 const getHeaders = (
   ...sources: (
@@ -143,7 +144,7 @@ const withQueryKey = <T extends object, K>(
 };
 
 export const getListFeedsUrl = () => {
-  return `/feeds`;
+  return `/api/feeds`;
 };
 
 /**
@@ -151,39 +152,60 @@ export const getListFeedsUrl = () => {
  * @summary List all feeds
  */
 export const listFeeds = async (
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<FeedResponse[] | null> => {
-  return customFetch<FeedResponse[] | null>(getListFeedsUrl(), {
+  const res = await fetch(getListFeedsUrl(), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: FeedResponse[] | null;
+      status?: number;
+    } = new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: FeedResponse[] | null = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getListFeedsQueryKey = () => {
-  const queryKey = [`/feeds`] as const;
+  const queryKey = [`/api/feeds`] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof listFeeds>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getListFeedsQueryOptions = <
   TData = Awaited<ReturnType<typeof listFeeds>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(options?: {
   query?: Partial<
     UseQueryOptions<Awaited<ReturnType<typeof listFeeds>>, TError, TData>
   >;
-  request?: SecondParameter<typeof customFetch>;
+  fetch?: RequestInit;
 }) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getListFeedsQueryKey();
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeeds>>> = ({
     signal,
-  }) => listFeeds({ signal, ...requestOptions });
+  }) => listFeeds({ signal, ...fetchOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listFeeds>>,
@@ -197,7 +219,10 @@ export const getListFeedsQueryOptions = <
 export type ListFeedsQueryResult = NonNullable<
   Awaited<ReturnType<typeof listFeeds>>
 >;
-export type ListFeedsQueryError = ErrorType<ErrorModel>;
+export type ListFeedsQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Retrieve all RSS feeds
@@ -205,7 +230,7 @@ export type ListFeedsQueryError = ErrorType<ErrorModel>;
  */
 export function useListFeeds<
   TData = Awaited<ReturnType<typeof listFeeds>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options: {
     query: Partial<
@@ -219,7 +244,7 @@ export function useListFeeds<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -231,7 +256,7 @@ export function useListFeeds<
  */
 export function useListFeeds<
   TData = Awaited<ReturnType<typeof listFeeds>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
@@ -245,7 +270,7 @@ export function useListFeeds<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -257,13 +282,13 @@ export function useListFeeds<
  */
 export function useListFeeds<
   TData = Awaited<ReturnType<typeof listFeeds>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof listFeeds>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -275,13 +300,13 @@ export function useListFeeds<
  */
 export function useListFeeds<
   TData = Awaited<ReturnType<typeof listFeeds>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof listFeeds>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -300,7 +325,7 @@ export function useListFeeds<
 }
 
 export const getCreateFeedUrl = () => {
-  return `/feeds`;
+  return `/api/feeds`;
 };
 
 /**
@@ -309,9 +334,9 @@ export const getCreateFeedUrl = () => {
  */
 export const createFeed = async (
   input: NonReadonly<Input>,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<FeedResponse> => {
-  return customFetch<FeedResponse>(getCreateFeedUrl(), {
+  const res = await fetch(getCreateFeedUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders(
@@ -320,35 +345,58 @@ export const createFeed = async (
     ),
     body: JSON.stringify(input),
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: FeedResponse; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: FeedResponse = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getCreateFeedMutationKey = () => ["createFeed"] as const;
 
 export const getCreateFeedMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createFeed>>,
-    TError,
-    CreateFeedMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createFeed>>,
+      TError,
+      CreateFeedMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof createFeed>>,
   TError,
   CreateFeedMutationVariables,
   TContext
 > => {
   const mutationKey = getCreateFeedMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createFeed>>,
@@ -356,27 +404,57 @@ export const getCreateFeedMutationOptions = <
   > = (props) => {
     const { data } = props ?? {};
 
-    return createFeed(data, requestOptions);
+    return createFeed(data, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof createFeed>>,
+    variables: CreateFeedMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [
+                  getListFeedsQueryKey(),
+                  getListPostsQueryKey(),
+                  getCountUnreadQueryKey(),
+                ].some((queryKey) => matchQuery({ queryKey }, query)) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type CreateFeedMutationResult = NonNullable<
   Awaited<ReturnType<typeof createFeed>>
 >;
-export type CreateFeedMutationBody = BodyType<NonReadonly<Input>>;
-export type CreateFeedMutationError = ErrorType<ErrorModel>;
-export type CreateFeedMutationVariables = {
-  data: BodyType<NonReadonly<Input>>;
+export type CreateFeedMutationBody = NonReadonly<Input>;
+export type CreateFeedMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
 };
+export type CreateFeedMutationVariables = { data: NonReadonly<Input> };
 
 /**
  * Add a new RSS feed to follow
  * @summary Create a new RSS feed
  */
 export const useCreateFeed = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -386,7 +464,8 @@ export const useCreateFeed = <
       CreateFeedMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -395,11 +474,15 @@ export const useCreateFeed = <
   CreateFeedMutationVariables,
   TContext
 > => {
-  return useMutation(getCreateFeedMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getCreateFeedMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
 
 export const getRefreshFeedsUrl = () => {
-  return `/feeds/refresh`;
+  return `/api/feeds/refresh`;
 };
 
 /**
@@ -408,9 +491,9 @@ export const getRefreshFeedsUrl = () => {
  */
 export const refreshFeeds = async (
   refreshRequest: NonReadonly<RefreshRequest>,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<RefreshResponse> => {
-  return customFetch<RefreshResponse>(getRefreshFeedsUrl(), {
+  const res = await fetch(getRefreshFeedsUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders(
@@ -419,35 +502,58 @@ export const refreshFeeds = async (
     ),
     body: JSON.stringify(refreshRequest),
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: RefreshResponse; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: RefreshResponse = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getRefreshFeedsMutationKey = () => ["refreshFeeds"] as const;
 
 export const getRefreshFeedsMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof refreshFeeds>>,
-    TError,
-    RefreshFeedsMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshFeeds>>,
+      TError,
+      RefreshFeedsMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof refreshFeeds>>,
   TError,
   RefreshFeedsMutationVariables,
   TContext
 > => {
   const mutationKey = getRefreshFeedsMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof refreshFeeds>>,
@@ -455,19 +561,51 @@ export const getRefreshFeedsMutationOptions = <
   > = (props) => {
     const { data } = props ?? {};
 
-    return refreshFeeds(data, requestOptions);
+    return refreshFeeds(data, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof refreshFeeds>>,
+    variables: RefreshFeedsMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [
+                  getListFeedsQueryKey(),
+                  getListPostsQueryKey(),
+                  getCountUnreadQueryKey(),
+                ].some((queryKey) => matchQuery({ queryKey }, query)) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type RefreshFeedsMutationResult = NonNullable<
   Awaited<ReturnType<typeof refreshFeeds>>
 >;
-export type RefreshFeedsMutationBody = BodyType<NonReadonly<RefreshRequest>>;
-export type RefreshFeedsMutationError = ErrorType<ErrorModel>;
+export type RefreshFeedsMutationBody = NonReadonly<RefreshRequest>;
+export type RefreshFeedsMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 export type RefreshFeedsMutationVariables = {
-  data: BodyType<NonReadonly<RefreshRequest>>;
+  data: NonReadonly<RefreshRequest>;
 };
 
 /**
@@ -475,7 +613,7 @@ export type RefreshFeedsMutationVariables = {
  * @summary Refresh feeds
  */
 export const useRefreshFeeds = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -485,7 +623,8 @@ export const useRefreshFeeds = <
       RefreshFeedsMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -494,11 +633,15 @@ export const useRefreshFeeds = <
   RefreshFeedsMutationVariables,
   TContext
 > => {
-  return useMutation(getRefreshFeedsMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getRefreshFeedsMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
 
 export const getDeleteFeedUrl = (id: number) => {
-  return `/feeds/${id}`;
+  return `/api/feeds/${id}`;
 };
 
 /**
@@ -507,41 +650,64 @@ export const getDeleteFeedUrl = (id: number) => {
  */
 export const deleteFeed = async (
   id: number,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<void> => {
-  return customFetch<void>(getDeleteFeedUrl(id), {
+  const res = await fetch(getDeleteFeedUrl(id), {
     ...options,
     method: "DELETE",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: void; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: void = body ? JSON.parse(body) : undefined;
+  return data;
 };
 
 export const getDeleteFeedMutationKey = () => ["deleteFeed"] as const;
 
 export const getDeleteFeedMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteFeed>>,
-    TError,
-    DeleteFeedMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteFeed>>,
+      TError,
+      DeleteFeedMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof deleteFeed>>,
   TError,
   DeleteFeedMutationVariables,
   TContext
 > => {
   const mutationKey = getDeleteFeedMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteFeed>>,
@@ -549,17 +715,49 @@ export const getDeleteFeedMutationOptions = <
   > = (props) => {
     const { id } = props ?? {};
 
-    return deleteFeed(id, requestOptions);
+    return deleteFeed(id, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof deleteFeed>>,
+    variables: DeleteFeedMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [
+                  getListFeedsQueryKey(),
+                  getListPostsQueryKey(),
+                  getCountUnreadQueryKey(),
+                ].some((queryKey) => matchQuery({ queryKey }, query)) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type DeleteFeedMutationResult = NonNullable<
   Awaited<ReturnType<typeof deleteFeed>>
 >;
 
-export type DeleteFeedMutationError = ErrorType<ErrorModel>;
+export type DeleteFeedMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 export type DeleteFeedMutationVariables = { id: number };
 
 /**
@@ -567,7 +765,7 @@ export type DeleteFeedMutationVariables = { id: number };
  * @summary Delete a feed
  */
 export const useDeleteFeed = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -577,7 +775,8 @@ export const useDeleteFeed = <
       DeleteFeedMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -586,11 +785,15 @@ export const useDeleteFeed = <
   DeleteFeedMutationVariables,
   TContext
 > => {
-  return useMutation(getDeleteFeedMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getDeleteFeedMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
 
 export const getGetFeedUrl = (id: number) => {
-  return `/feeds/${id}`;
+  return `/api/feeds/${id}`;
 };
 
 /**
@@ -599,42 +802,61 @@ export const getGetFeedUrl = (id: number) => {
  */
 export const getFeed = async (
   id: number,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<FeedResponse> => {
-  return customFetch<FeedResponse>(getGetFeedUrl(id), {
+  const res = await fetch(getGetFeedUrl(id), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: FeedResponse; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: FeedResponse = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getGetFeedQueryKey = (id: number) => {
-  const queryKey = [`/feeds/${id}`] as const;
+  const queryKey = [`/api/feeds/${id}`] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof getFeed>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getGetFeedQueryOptions = <
   TData = Awaited<ReturnType<typeof getFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getGetFeedQueryKey(id);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeed>>> = ({
     signal,
-  }) => getFeed(id, { signal, ...requestOptions });
+  }) => getFeed(id, { signal, ...fetchOptions });
 
   return {
     queryKey,
@@ -649,7 +871,10 @@ export const getGetFeedQueryOptions = <
 export type GetFeedQueryResult = NonNullable<
   Awaited<ReturnType<typeof getFeed>>
 >;
-export type GetFeedQueryError = ErrorType<ErrorModel>;
+export type GetFeedQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Retrieve a specific RSS feed by ID
@@ -657,7 +882,7 @@ export type GetFeedQueryError = ErrorType<ErrorModel>;
  */
 export function useGetFeed<
   TData = Awaited<ReturnType<typeof getFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options: {
@@ -672,7 +897,7 @@ export function useGetFeed<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -684,7 +909,7 @@ export function useGetFeed<
  */
 export function useGetFeed<
   TData = Awaited<ReturnType<typeof getFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -699,7 +924,7 @@ export function useGetFeed<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -711,14 +936,14 @@ export function useGetFeed<
  */
 export function useGetFeed<
   TData = Awaited<ReturnType<typeof getFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -730,14 +955,14 @@ export function useGetFeed<
  */
 export function useGetFeed<
   TData = Awaited<ReturnType<typeof getFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getFeed>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -756,7 +981,7 @@ export function useGetFeed<
 }
 
 export const getUpdateFeedUrl = (id: number) => {
-  return `/feeds/${id}`;
+  return `/api/feeds/${id}`;
 };
 
 /**
@@ -766,9 +991,9 @@ export const getUpdateFeedUrl = (id: number) => {
 export const updateFeed = async (
   id: number,
   input: NonReadonly<Input>,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<FeedResponse> => {
-  return customFetch<FeedResponse>(getUpdateFeedUrl(id), {
+  const res = await fetch(getUpdateFeedUrl(id), {
     ...options,
     method: "PUT",
     headers: getHeaders(
@@ -777,35 +1002,58 @@ export const updateFeed = async (
     ),
     body: JSON.stringify(input),
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: FeedResponse; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: FeedResponse = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getUpdateFeedMutationKey = () => ["updateFeed"] as const;
 
 export const getUpdateFeedMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateFeed>>,
-    TError,
-    UpdateFeedMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateFeed>>,
+      TError,
+      UpdateFeedMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof updateFeed>>,
   TError,
   UpdateFeedMutationVariables,
   TContext
 > => {
   const mutationKey = getUpdateFeedMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof updateFeed>>,
@@ -813,20 +1061,52 @@ export const getUpdateFeedMutationOptions = <
   > = (props) => {
     const { id, data } = props ?? {};
 
-    return updateFeed(id, data, requestOptions);
+    return updateFeed(id, data, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof updateFeed>>,
+    variables: UpdateFeedMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [
+                  getListFeedsQueryKey(),
+                  getListPostsQueryKey(),
+                  getCountUnreadQueryKey(),
+                ].some((queryKey) => matchQuery({ queryKey }, query)) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type UpdateFeedMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateFeed>>
 >;
-export type UpdateFeedMutationBody = BodyType<NonReadonly<Input>>;
-export type UpdateFeedMutationError = ErrorType<ErrorModel>;
+export type UpdateFeedMutationBody = NonReadonly<Input>;
+export type UpdateFeedMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 export type UpdateFeedMutationVariables = {
   id: number;
-  data: BodyType<NonReadonly<Input>>;
+  data: NonReadonly<Input>;
 };
 
 /**
@@ -834,7 +1114,7 @@ export type UpdateFeedMutationVariables = {
  * @summary Update a feed
  */
 export const useUpdateFeed = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -844,7 +1124,8 @@ export const useUpdateFeed = <
       UpdateFeedMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -853,11 +1134,15 @@ export const useUpdateFeed = <
   UpdateFeedMutationVariables,
   TContext
 > => {
-  return useMutation(getUpdateFeedMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getUpdateFeedMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
 
 export const getMarkAllReadUrl = (id: number) => {
-  return `/feeds/${id}/mark-all-read`;
+  return `/api/feeds/${id}/mark-all-read`;
 };
 
 /**
@@ -866,41 +1151,64 @@ export const getMarkAllReadUrl = (id: number) => {
  */
 export const markAllRead = async (
   id: number,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<void> => {
-  return customFetch<void>(getMarkAllReadUrl(id), {
+  const res = await fetch(getMarkAllReadUrl(id), {
     ...options,
     method: "POST",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: void; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: void = body ? JSON.parse(body) : undefined;
+  return data;
 };
 
 export const getMarkAllReadMutationKey = () => ["markAllRead"] as const;
 
 export const getMarkAllReadMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof markAllRead>>,
-    TError,
-    MarkAllReadMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof markAllRead>>,
+      TError,
+      MarkAllReadMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof markAllRead>>,
   TError,
   MarkAllReadMutationVariables,
   TContext
 > => {
   const mutationKey = getMarkAllReadMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof markAllRead>>,
@@ -908,17 +1216,45 @@ export const getMarkAllReadMutationOptions = <
   > = (props) => {
     const { id } = props ?? {};
 
-    return markAllRead(id, requestOptions);
+    return markAllRead(id, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof markAllRead>>,
+    variables: MarkAllReadMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [getListPostsQueryKey(), getCountUnreadQueryKey()].some(
+                  (queryKey) => matchQuery({ queryKey }, query),
+                ) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type MarkAllReadMutationResult = NonNullable<
   Awaited<ReturnType<typeof markAllRead>>
 >;
 
-export type MarkAllReadMutationError = ErrorType<ErrorModel>;
+export type MarkAllReadMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 export type MarkAllReadMutationVariables = { id: number };
 
 /**
@@ -926,7 +1262,7 @@ export type MarkAllReadMutationVariables = { id: number };
  * @summary Mark all posts as read
  */
 export const useMarkAllRead = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -936,7 +1272,8 @@ export const useMarkAllRead = <
       MarkAllReadMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -945,11 +1282,15 @@ export const useMarkAllRead = <
   MarkAllReadMutationVariables,
   TContext
 > => {
-  return useMutation(getMarkAllReadMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getMarkAllReadMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
 
 export const getCountUnreadByFeedUrl = (id: number) => {
-  return `/feeds/${id}/unread/count`;
+  return `/api/feeds/${id}/unread/count`;
 };
 
 /**
@@ -958,26 +1299,47 @@ export const getCountUnreadByFeedUrl = (id: number) => {
  */
 export const countUnreadByFeed = async (
   id: number,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<CountUnreadOutputBody> => {
-  return customFetch<CountUnreadOutputBody>(getCountUnreadByFeedUrl(id), {
+  const res = await fetch(getCountUnreadByFeedUrl(id), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: CountUnreadOutputBody;
+      status?: number;
+    } = new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: CountUnreadOutputBody = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getCountUnreadByFeedQueryKey = (id: number) => {
-  const queryKey = [`/feeds/${id}/unread/count`] as const;
+  const queryKey = [`/api/feeds/${id}/unread/count`] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof countUnreadByFeed>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getCountUnreadByFeedQueryOptions = <
   TData = Awaited<ReturnType<typeof countUnreadByFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -988,16 +1350,16 @@ export const getCountUnreadByFeedQueryOptions = <
         TData
       >
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getCountUnreadByFeedQueryKey(id);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof countUnreadByFeed>>
-  > = ({ signal }) => countUnreadByFeed(id, { signal, ...requestOptions });
+  > = ({ signal }) => countUnreadByFeed(id, { signal, ...fetchOptions });
 
   return {
     queryKey,
@@ -1020,7 +1382,10 @@ export const getCountUnreadByFeedQueryOptions = <
 export type CountUnreadByFeedQueryResult = NonNullable<
   Awaited<ReturnType<typeof countUnreadByFeed>>
 >;
-export type CountUnreadByFeedQueryError = ErrorType<ErrorModel>;
+export type CountUnreadByFeedQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Get the number of unread posts for a specific feed
@@ -1028,7 +1393,7 @@ export type CountUnreadByFeedQueryError = ErrorType<ErrorModel>;
  */
 export function useCountUnreadByFeed<
   TData = Awaited<ReturnType<typeof countUnreadByFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options: {
@@ -1047,7 +1412,7 @@ export function useCountUnreadByFeed<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -1063,7 +1428,7 @@ export function useCountUnreadByFeed<
  */
 export function useCountUnreadByFeed<
   TData = Awaited<ReturnType<typeof countUnreadByFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -1082,7 +1447,7 @@ export function useCountUnreadByFeed<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1098,7 +1463,7 @@ export function useCountUnreadByFeed<
  */
 export function useCountUnreadByFeed<
   TData = Awaited<ReturnType<typeof countUnreadByFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -1109,7 +1474,7 @@ export function useCountUnreadByFeed<
         TData
       >
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1125,7 +1490,7 @@ export function useCountUnreadByFeed<
  */
 export function useCountUnreadByFeed<
   TData = Awaited<ReturnType<typeof countUnreadByFeed>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -1136,7 +1501,7 @@ export function useCountUnreadByFeed<
         TData
       >
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1174,8 +1539,8 @@ export const getListPostsUrl = (params?: ListPostsParams) => {
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/posts?${stringifiedParams}`
-    : `/posts`;
+    ? `/api/posts?${stringifiedParams}`
+    : `/api/posts`;
 };
 
 /**
@@ -1184,42 +1549,63 @@ export const getListPostsUrl = (params?: ListPostsParams) => {
  */
 export const listPosts = async (
   params?: ListPostsParams,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<PostResponse[] | null> => {
-  return customFetch<PostResponse[] | null>(getListPostsUrl(params), {
+  const res = await fetch(getListPostsUrl(params), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: PostResponse[] | null;
+      status?: number;
+    } = new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: PostResponse[] | null = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getListPostsQueryKey = (params?: ListPostsParams) => {
-  const queryKey = [`/posts`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/api/posts`, ...(params ? [params] : [])] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof listPosts>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getListPostsQueryOptions = <
   TData = Awaited<ReturnType<typeof listPosts>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   params?: ListPostsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof listPosts>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getListPostsQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listPosts>>> = ({
     signal,
-  }) => listPosts(params, { signal, ...requestOptions });
+  }) => listPosts(params, { signal, ...fetchOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listPosts>>,
@@ -1233,7 +1619,10 @@ export const getListPostsQueryOptions = <
 export type ListPostsQueryResult = NonNullable<
   Awaited<ReturnType<typeof listPosts>>
 >;
-export type ListPostsQueryError = ErrorType<ErrorModel>;
+export type ListPostsQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Retrieve posts with optional filters (feed_id, unread_only)
@@ -1241,7 +1630,7 @@ export type ListPostsQueryError = ErrorType<ErrorModel>;
  */
 export function useListPosts<
   TData = Awaited<ReturnType<typeof listPosts>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   params: undefined | ListPostsParams,
   options: {
@@ -1256,7 +1645,7 @@ export function useListPosts<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -1268,7 +1657,7 @@ export function useListPosts<
  */
 export function useListPosts<
   TData = Awaited<ReturnType<typeof listPosts>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   params?: ListPostsParams,
   options?: {
@@ -1283,7 +1672,7 @@ export function useListPosts<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1295,14 +1684,14 @@ export function useListPosts<
  */
 export function useListPosts<
   TData = Awaited<ReturnType<typeof listPosts>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   params?: ListPostsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof listPosts>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1314,14 +1703,14 @@ export function useListPosts<
  */
 export function useListPosts<
   TData = Awaited<ReturnType<typeof listPosts>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   params?: ListPostsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof listPosts>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1340,7 +1729,7 @@ export function useListPosts<
 }
 
 export const getCountUnreadUrl = () => {
-  return `/posts/unread/count`;
+  return `/api/posts/unread/count`;
 };
 
 /**
@@ -1348,39 +1737,60 @@ export const getCountUnreadUrl = () => {
  * @summary Count unread posts
  */
 export const countUnread = async (
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<CountUnreadOutputBody> => {
-  return customFetch<CountUnreadOutputBody>(getCountUnreadUrl(), {
+  const res = await fetch(getCountUnreadUrl(), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: CountUnreadOutputBody;
+      status?: number;
+    } = new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: CountUnreadOutputBody = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getCountUnreadQueryKey = () => {
-  const queryKey = [`/posts/unread/count`] as const;
+  const queryKey = [`/api/posts/unread/count`] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof countUnread>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getCountUnreadQueryOptions = <
   TData = Awaited<ReturnType<typeof countUnread>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(options?: {
   query?: Partial<
     UseQueryOptions<Awaited<ReturnType<typeof countUnread>>, TError, TData>
   >;
-  request?: SecondParameter<typeof customFetch>;
+  fetch?: RequestInit;
 }) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getCountUnreadQueryKey();
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof countUnread>>> = ({
     signal,
-  }) => countUnread({ signal, ...requestOptions });
+  }) => countUnread({ signal, ...fetchOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof countUnread>>,
@@ -1398,7 +1808,10 @@ export const getCountUnreadQueryOptions = <
 export type CountUnreadQueryResult = NonNullable<
   Awaited<ReturnType<typeof countUnread>>
 >;
-export type CountUnreadQueryError = ErrorType<ErrorModel>;
+export type CountUnreadQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Get the total number of unread posts
@@ -1406,7 +1819,7 @@ export type CountUnreadQueryError = ErrorType<ErrorModel>;
  */
 export function useCountUnread<
   TData = Awaited<ReturnType<typeof countUnread>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options: {
     query: Partial<
@@ -1420,7 +1833,7 @@ export function useCountUnread<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -1432,7 +1845,7 @@ export function useCountUnread<
  */
 export function useCountUnread<
   TData = Awaited<ReturnType<typeof countUnread>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
@@ -1446,7 +1859,7 @@ export function useCountUnread<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1458,13 +1871,13 @@ export function useCountUnread<
  */
 export function useCountUnread<
   TData = Awaited<ReturnType<typeof countUnread>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof countUnread>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1476,13 +1889,13 @@ export function useCountUnread<
  */
 export function useCountUnread<
   TData = Awaited<ReturnType<typeof countUnread>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof countUnread>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1505,7 +1918,7 @@ export function useCountUnread<
 }
 
 export const getGetPostUrl = (id: number) => {
-  return `/posts/${id}`;
+  return `/api/posts/${id}`;
 };
 
 /**
@@ -1514,42 +1927,61 @@ export const getGetPostUrl = (id: number) => {
  */
 export const getPost = async (
   id: number,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<PostResponse> => {
-  return customFetch<PostResponse>(getGetPostUrl(id), {
+  const res = await fetch(getGetPostUrl(id), {
     ...options,
     method: "GET",
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: PostResponse; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: PostResponse = body ? JSON.parse(body) : {};
+  return data;
 };
 
 export const getGetPostQueryKey = (id: number) => {
-  const queryKey = [`/posts/${id}`] as const;
+  const queryKey = [`/api/posts/${id}`] as const;
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof getPost>>,
-    ErrorType<ErrorModel>
+    globalThis.Error & { info?: ErrorModel; status?: number }
   >;
 };
 
 export const getGetPostQueryOptions = <
   TData = Awaited<ReturnType<typeof getPost>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getPost>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const { query: queryOptions, fetch: fetchOptions } = options ?? {};
 
   const queryKey = queryOptions?.queryKey ?? getGetPostQueryKey(id);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getPost>>> = ({
     signal,
-  }) => getPost(id, { signal, ...requestOptions });
+  }) => getPost(id, { signal, ...fetchOptions });
 
   return {
     queryKey,
@@ -1564,7 +1996,10 @@ export const getGetPostQueryOptions = <
 export type GetPostQueryResult = NonNullable<
   Awaited<ReturnType<typeof getPost>>
 >;
-export type GetPostQueryError = ErrorType<ErrorModel>;
+export type GetPostQueryError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 
 /**
  * Retrieve a specific post by ID
@@ -1572,7 +2007,7 @@ export type GetPostQueryError = ErrorType<ErrorModel>;
  */
 export function useGetPost<
   TData = Awaited<ReturnType<typeof getPost>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options: {
@@ -1587,7 +2022,7 @@ export function useGetPost<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
@@ -1599,7 +2034,7 @@ export function useGetPost<
  */
 export function useGetPost<
   TData = Awaited<ReturnType<typeof getPost>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
@@ -1614,7 +2049,7 @@ export function useGetPost<
         >,
         "initialData"
       >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1626,14 +2061,14 @@ export function useGetPost<
  */
 export function useGetPost<
   TData = Awaited<ReturnType<typeof getPost>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getPost>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1645,14 +2080,14 @@ export function useGetPost<
  */
 export function useGetPost<
   TData = Awaited<ReturnType<typeof getPost>>,
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
 >(
   id: number,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getPost>>, TError, TData>
     >;
-    request?: SecondParameter<typeof customFetch>;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
@@ -1671,7 +2106,7 @@ export function useGetPost<
 }
 
 export const getMarkPostReadUrl = (id: number) => {
-  return `/posts/${id}/read`;
+  return `/api/posts/${id}/read`;
 };
 
 /**
@@ -1681,9 +2116,9 @@ export const getMarkPostReadUrl = (id: number) => {
 export const markPostRead = async (
   id: number,
   markReadRequest: NonReadonly<MarkReadRequest>,
-  options?: Parameters<typeof customFetch>[1],
+  options?: RequestInit,
 ): Promise<void> => {
-  return customFetch<void>(getMarkPostReadUrl(id), {
+  const res = await fetch(getMarkPostReadUrl(id), {
     ...options,
     method: "PATCH",
     headers: getHeaders(
@@ -1692,35 +2127,58 @@ export const markPostRead = async (
     ),
     body: JSON.stringify(markReadRequest),
   });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: void; status?: number } =
+      new globalThis.Error();
+    err.status = res.status;
+    try {
+      err.info = body ? JSON.parse(body) : {};
+    } catch (cause) {
+      Object.defineProperty(err, "cause", {
+        value: cause,
+        configurable: true,
+        writable: true,
+      });
+    }
+    throw err;
+  }
+  const data: void = body ? JSON.parse(body) : undefined;
+  return data;
 };
 
 export const getMarkPostReadMutationKey = () => ["markPostRead"] as const;
 
 export const getMarkPostReadMutationOptions = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof markPostRead>>,
-    TError,
-    MarkPostReadMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof markPostRead>>,
+      TError,
+      MarkPostReadMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof markPostRead>>,
   TError,
   MarkPostReadMutationVariables,
   TContext
 > => {
   const mutationKey = getMarkPostReadMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
+  const { mutation: mutationOptions, fetch: fetchOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
       options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
+    : { mutation: { mutationKey }, fetch: undefined };
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof markPostRead>>,
@@ -1728,20 +2186,48 @@ export const getMarkPostReadMutationOptions = <
   > = (props) => {
     const { id, data } = props ?? {};
 
-    return markPostRead(id, data, requestOptions);
+    return markPostRead(id, data, fetchOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof markPostRead>>,
+    variables: MarkPostReadMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    return Promise.all([
+      ...(options?.skipInvalidation
+        ? []
+        : [
+            queryClient.invalidateQueries({
+              predicate: (query) =>
+                [getListPostsQueryKey(), getCountUnreadQueryKey()].some(
+                  (queryKey) => matchQuery({ queryKey }, query),
+                ) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/posts/")) ||
+                (typeof query.queryKey[0] === "string" &&
+                  query.queryKey[0].startsWith("/api/feeds/")),
+            }),
+          ]),
+      mutationOptions?.onSuccess?.(data, variables, onMutateResult, context),
+    ]);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type MarkPostReadMutationResult = NonNullable<
   Awaited<ReturnType<typeof markPostRead>>
 >;
-export type MarkPostReadMutationBody = BodyType<NonReadonly<MarkReadRequest>>;
-export type MarkPostReadMutationError = ErrorType<ErrorModel>;
+export type MarkPostReadMutationBody = NonReadonly<MarkReadRequest>;
+export type MarkPostReadMutationError = globalThis.Error & {
+  info?: ErrorModel;
+  status?: number;
+};
 export type MarkPostReadMutationVariables = {
   id: number;
-  data: BodyType<NonReadonly<MarkReadRequest>>;
+  data: NonReadonly<MarkReadRequest>;
 };
 
 /**
@@ -1749,7 +2235,7 @@ export type MarkPostReadMutationVariables = {
  * @summary Mark post as read/unread
  */
 export const useMarkPostRead = <
-  TError = ErrorType<ErrorModel>,
+  TError = globalThis.Error & { info?: ErrorModel; status?: number },
   TContext = unknown,
 >(
   options?: {
@@ -1759,7 +2245,8 @@ export const useMarkPostRead = <
       MarkPostReadMutationVariables,
       TContext
     >;
-    request?: SecondParameter<typeof customFetch>;
+    skipInvalidation?: boolean;
+    fetch?: RequestInit;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
@@ -1768,5 +2255,9 @@ export const useMarkPostRead = <
   MarkPostReadMutationVariables,
   TContext
 > => {
-  return useMutation(getMarkPostReadMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getMarkPostReadMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };

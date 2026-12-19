@@ -1,10 +1,8 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { getMarkPostReadMutationOptions, useListPosts } from "@/client/api";
+import { useListPosts, useMarkPostRead } from "@/client/api";
 import type { PostResponse } from "@/client/model";
-import { invalidateReadState } from "@/lib/invalidate";
 
 const LIMIT = 20;
 
@@ -25,11 +23,7 @@ function PostRow({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const markPostRead = useMutation({
-    ...getMarkPostReadMutationOptions(),
-    onSuccess: () => invalidateReadState(queryClient),
-  });
+  const markPostRead = useMarkPostRead();
 
   function handleClick() {
     if (!post.is_read) {

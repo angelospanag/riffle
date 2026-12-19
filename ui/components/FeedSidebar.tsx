@@ -1,6 +1,5 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCheck,
   Loader2,
@@ -11,15 +10,14 @@ import {
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
-  getCreateFeedMutationOptions,
-  getDeleteFeedMutationOptions,
-  getMarkAllReadMutationOptions,
-  getRefreshFeedsMutationOptions,
   useCountUnreadByFeed,
+  useCreateFeed,
+  useDeleteFeed,
   useListFeeds,
+  useMarkAllRead,
+  useRefreshFeeds,
 } from "@/client/api";
 import type { FeedResponse } from "@/client/model";
-import { invalidateFeeds, invalidateReadState } from "@/lib/invalidate";
 
 function faviconUrl(source: string | undefined): string | null {
   if (!source) return null;
@@ -61,16 +59,9 @@ function FeedRow({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const queryClient = useQueryClient();
   const { data: unreadCount } = useCountUnreadByFeed(feed.id);
-  const markAllRead = useMutation({
-    ...getMarkAllReadMutationOptions(),
-    onSuccess: () => invalidateReadState(queryClient),
-  });
-  const deleteFeed = useMutation({
-    ...getDeleteFeedMutationOptions(),
-    onSuccess: () => invalidateFeeds(queryClient),
-  });
+  const markAllRead = useMarkAllRead();
+  const deleteFeed = useDeleteFeed();
 
   return (
     <div
@@ -127,14 +118,7 @@ function FeedRow({
 }
 
 function AddFeedForm({ onDone }: { onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const createFeed = useMutation({
-    ...getCreateFeedMutationOptions(),
-    onSuccess: () => {
-      invalidateFeeds(queryClient);
-      onDone();
-    },
-  });
+  const createFeed = useCreateFeed({ mutation: { onSuccess: onDone } });
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
 
@@ -165,7 +149,7 @@ function AddFeedForm({ onDone }: { onDone: () => void }) {
       />
       {createFeed.error && (
         <p className="text-xs text-[var(--color-danger)]">
-          {createFeed.error.detail ??
+          {createFeed.error.info?.detail ??
             "Could not add feed — check the URL and try again."}
         </p>
       )}
@@ -196,16 +180,8 @@ export function FeedSidebar({
   selectedFeedId: number | null;
   onSelectFeed: (feedId: number | null) => void;
 }) {
-  const queryClient = useQueryClient();
   const { data: feeds, isLoading } = useListFeeds();
-  const refreshFeeds = useMutation({
-    ...getRefreshFeedsMutationOptions(),
-    onSuccess: () =>
-      Promise.all([
-        invalidateFeeds(queryClient),
-        invalidateReadState(queryClient),
-      ]),
-  });
+  const refreshFeeds = useRefreshFeeds();
   const [adding, setAdding] = useState(false);
 
   return (

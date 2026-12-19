@@ -4,15 +4,15 @@ Next.js 16 App Router SPA. A reading-focused RSS client with a 3-column layout: 
 
 ## Stack
 
-| Concern         | Library                                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Build           | Next.js 16 (Turbopack) + TypeScript 7                                                                                                    |
-| UI framework    | React 19                                                                                                                                 |
-| Styling         | Tailwind CSS v4 (`@tailwindcss/postcss` — see `postcss.config.mjs`, easy to forget)                                                      |
-| Data fetching   | TanStack Query v5, via Orval's generated `useX()` query hooks and `getXMutationOptions()` — no hand-written query hooks                  |
-| API client      | Orval (`react-query` client, native `fetch`) — generated `client/` from `../api/openapi.yaml`, requests go through `lib/custom-fetch.ts` |
-| Icons           | lucide-react                                                                                                                             |
-| Package manager | **bun** — do not use npm or yarn                                                                                                         |
+| Concern         | Library                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Build           | Next.js 16 (Turbopack) + TypeScript 7                                                         |
+| UI framework    | React 19                                                                                      |
+| Styling         | Tailwind CSS v4 (`@tailwindcss/postcss` — see `postcss.config.mjs`, easy to forget)           |
+| Data fetching   | TanStack Query v5, via Orval's generated hooks — no hand-written fetch or query code          |
+| API client      | Orval (`react-query` client, native `fetch`) — generated `client/` from `../api/openapi.yaml` |
+| Icons           | lucide-react                                                                                  |
+| Package manager | **bun** — do not use npm or yarn                                                              |
 
 ## Directory structure
 
@@ -32,10 +32,7 @@ ui/
 │   ├── Home.tsx               Top-level layout: header + 3 columns (FeedSidebar, PostList, PostReader)
 │   ├── FeedSidebar.tsx        Column 1 — feed list w/ favicon, per-feed unread count, add/delete/refresh/mark-all-read
 │   ├── PostList.tsx           Column 2 — post list, unread filter, pagination; click selects (doesn't expand)
-│   └── PostReader.tsx         Column 3 — full body of the selected post; fetches its own copy via getPostOptions
-├── lib/
-│   ├── custom-fetch.ts        Orval mutator: prefixes /api, throws the parsed error body on non-2xx
-│   └── invalidate.ts          Shared cache-invalidation helpers for mutations
+│   └── PostReader.tsx         Column 3 — full body of the selected post; fetches its own copy via useGetPost
 ├── orval.config.ts            Orval codegen config (input: ../api/openapi.yaml → output: client/)
 ├── postcss.config.mjs         Wires up @tailwindcss/postcss — required for `@import "tailwindcss"` to do anything
 ├── next.config.ts             standalone output (no rewrites — proxying is done via route.ts)
@@ -68,26 +65,16 @@ indicator rather than a solid fill.
 
 ## Data layer
 
-No hand-written query hooks — components call the generated hooks and mutation options from `client/api.ts`
-directly:
+Components call the generated hooks from `client/api.ts` directly:
 
 ```tsx
 const { data } = useListFeeds();
-const createFeed = useMutation({
-  ...getCreateFeedMutationOptions(),
-  onSuccess: () => invalidateFeeds(queryClient),
-});
+const createFeed = useCreateFeed();
 createFeed.mutate({ data: { url, title } }); // path params: { id, data }
 ```
 
-Orval generates the fetch/queryKey plumbing; cache invalidation on mutations is the only thing we still write by
-hand (the generator has no way to know that marking a post read should also invalidate the feed list's unread
-counts). Query keys are the request URL plus params, e.g. `["/posts", { feed_id, ... }]` or
-`["/feeds/3/unread/count"]`. `lib/invalidate.ts` wraps the invalidation: list keys like `getListPostsQueryKey()`
-match every param combination by prefix, while per-id keys share no prefix and are matched by URL pattern.
-
-Errors are typed concretely (e.g. `getCreateFeedMutationOptions()` types its error as the API's `ErrorModel`, not
-`unknown`) and `lib/custom-fetch.ts` throws the parsed error body on non-2xx, so read `mutation.error?.detail` directly.
+Mutations invalidate the queries they affect; the rules are `mutationInvalidates` in `orval.config.ts`.
+Errors carry `status` and `info` (the API's `ErrorModel`), e.g. `createFeed.error?.info?.detail`.
 
 ## Reading pane content
 
@@ -120,8 +107,7 @@ before forwarding: `${API_URL}/${path}`, not `${API_URL}/api/${path}`.
 | Podman Compose | Set `API_URL=http://api:8080` in the service environment |
 | Production     | Set `API_URL=https://your-api-host`                      |
 
-`API_URL` is a server-side env var (no `NEXT_PUBLIC_` prefix). The browser always uses relative `/api/*` paths; the
-generated client's fetch wrapper (`lib/custom-fetch.ts`) prefixes every request with `/api`.
+`API_URL` is a server-side env var (no `NEXT_PUBLIC_` prefix). The browser always uses relative `/api/*` paths.
 
 Adding a feed validates the URL is a parsable RSS/Atom feed server-side (`api`'s `create-feed` handler) and returns
 `422` with a `detail` message on failure — `FeedSidebar.tsx`'s add-feed form reads `mutation.error?.detail` straight
@@ -156,6 +142,6 @@ mise run generate    # regenerate client/ from ../api/openapi.yaml
 
 1. Add/change the Huma route in `api/`, then run `mise run generate` (from repo root) to regenerate
    `api/openapi.yaml` and `ui/client/`.
-2. Use the newly generated `useX()` hook or `getXMutationOptions()` from `client/api.ts` directly in the
-   component (mutations via `useMutation`), adding `onSuccess` invalidation to `lib/invalidate.ts` as needed.
+2. Use the generated hook from `client/api.ts` in the component. For a new mutation, add it to
+   `mutationInvalidates` in `orval.config.ts`.
 3. Never hand-edit anything under `client/` — it's regenerated, not edited.

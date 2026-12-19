@@ -1,10 +1,8 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getMarkPostReadMutationOptions, useGetPost } from "@/client/api";
-import { invalidateReadState } from "@/lib/invalidate";
+import { useGetPost, useMarkPostRead } from "@/client/api";
 
 const READER_FONT_SIZE_STORAGE_KEY = "riffle:reader-font-size-rem";
 const MIN_FONT_SIZE_REM = 0.75;
@@ -53,15 +51,11 @@ function formatDate(value?: string) {
 }
 
 export function PostReader({ postId }: { postId: number | null }) {
-  const queryClient = useQueryClient();
   const { fontSize, increase, decrease } = useReaderFontSize();
   const { data: post } = useGetPost(postId ?? 0, {
     query: { enabled: postId !== null },
   });
-  const markPostRead = useMutation({
-    ...getMarkPostReadMutationOptions(),
-    onSuccess: () => invalidateReadState(queryClient),
-  });
+  const markPostRead = useMarkPostRead();
 
   if (postId === null || !post) {
     return (
