@@ -15,7 +15,7 @@ riffle/
 └── .github/          CI (backend: lint · vuln · test — frontend: lint · vuln · typecheck — build)
 ```
 
-See `api/CLAUDE.md` and `ui/CLAUDE.md` for per-service details.
+See `api/AGENTS.md` and `ui/AGENTS.md` for per-service details.
 
 ## Running the full stack
 
@@ -29,7 +29,7 @@ podman compose up
 The `postgres` service has no migrations baked in — run `mise -C api run migrate` once against it before the API
 can serve requests.
 
-For local development, run each service separately — see their CLAUDE.md files.
+For local development, run each service separately — see their AGENTS.md files.
 
 ## CI (GitHub Actions)
 

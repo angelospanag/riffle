@@ -37,7 +37,7 @@ riffle/
 └── .github/          CI (backend: lint · vuln · test — frontend: lint · vuln · typecheck — build)
 ```
 
-See [`CLAUDE.md`](CLAUDE.md), [`api/CLAUDE.md`](api/CLAUDE.md), and [`ui/CLAUDE.md`](ui/CLAUDE.md) for architecture
+See [`AGENTS.md`](AGENTS.md), [`api/AGENTS.md`](api/AGENTS.md), and [`ui/AGENTS.md`](ui/AGENTS.md) for architecture
 notes and the full command reference (or run `mise tasks`).
 
 ## Getting Started
@@ -68,7 +68,7 @@ mise -C ui run dev
 
 The Next.js dev server proxies `/api/*` to `:8080` — no CORS config needed.
 
-Or run the whole stack in containers: `mise run compose:up` (see [`CLAUDE.md`](CLAUDE.md)).
+Or run the whole stack in containers: `mise run compose:up` (see [`AGENTS.md`](AGENTS.md)).
 
 ## API
 
