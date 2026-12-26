@@ -1,4 +1,4 @@
-# RIFFLE
+# Riffle
 
 **Riffle** is a lightweight, self-hosted RSS feed aggregator — Go + Huma + SQLC + PostgreSQL backend, Next.js
 frontend.
